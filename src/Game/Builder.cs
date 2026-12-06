@@ -14,6 +14,9 @@ namespace NORevokerECR.Game
     {
         public AircraftDefinition Aircraft;
         public readonly List<WeaponMount> Mounts = new List<WeaponMount>();
+        // For each mount the mod made: the game's mounts whose mission
+        // restriction also restricts it.
+        public readonly Dictionary<string, string[]> RestrictedWith = new Dictionary<string, string[]>();
     }
 
     // Makes the EA-12 from the loaded FS-12: a copy of its prefab, definition
@@ -25,6 +28,10 @@ namespace NORevokerECR.Game
             { "visualRange", "magnification", "maxSpeed", "checkInterval", "alertCheckInterval", "shared" };
         internal static readonly string[] RadarFields =
             { "radarCone", "jamTolerance", "powerDraw", "visualRange", "magnification", "maxSpeed", "checkInterval", "alertCheckInterval" };
+        // How a round leaves its rack. A swapped missile keeps the rack's
+        // values: on the ARM1_double the rails are turned sideways, and the
+        // Tusko's own 2 m slide would push it out sideways before launch.
+        internal static readonly string[] RailFields = { "railDirection", "railLength", "railSpeed", "railDelay" };
 
         private static GameObject storage;
 
@@ -40,18 +47,39 @@ namespace NORevokerECR.Game
             var result = new BuildResult();
             try
             {
-                foreach (InternalCopy copy in WeaponTable.InternalCopies)
-                {
-                    WeaponMount m = InternalMount(copy);
-                    if (m != null) result.Mounts.Add(m);
-                }
-
-                // An inactive parent keeps Awake from running on the template:
-                // some Awake methods write into serialized state (countermeasure
-                // stations), which every spawned copy would then inherit.
+                // An inactive parent keeps Awake from running on the templates
+                // (the aircraft and the swapped racks): some Awake methods
+                // write into serialized state (countermeasure stations), which
+                // every spawned copy would then inherit.
                 storage = new GameObject("NORevokerECR_Storage");
                 storage.SetActive(false);
                 Object.DontDestroyOnLoad(storage);
+
+                foreach (InternalCopy copy in WeaponTable.InternalCopies)
+                {
+                    WeaponMount m = InternalMount(copy);
+                    if (m == null) continue;
+                    result.Mounts.Add(m);
+                    result.RestrictedWith[m.jsonKey] = new[] { copy.SourceKey };
+                }
+                foreach (SwappedMount spec in WeaponTable.SwappedMounts)
+                {
+                    WeaponMount m;
+                    try
+                    {
+                        m = Swapped(spec);
+                    }
+                    catch (Exception e)
+                    {
+                        // The EA-12 is still built, just without this option.
+                        Plugin.Log.LogError($"EA-12 mount {spec.Key}: {e.Message} (not created)");
+                        continue;
+                    }
+                    if (m == null) continue;
+                    result.Mounts.Add(m);
+                    result.RestrictedWith[m.jsonKey] = SameMissile(m.info);
+                }
+
                 GameObject prefab = Object.Instantiate(original.unitPrefab, storage.transform, false);
                 prefab.name = EcrSpec.JsonKey;
 
@@ -262,6 +290,113 @@ namespace NORevokerECR.Game
             mount.drag = 0f;
             mount.emptyDrag = 0f;
             return mount;
+        }
+
+        // The rack of spec.RackKey with its rounds replaced by the missile of
+        // spec.MissileKey. The copy of the rack lives in the inactive storage;
+        // hardpoints instantiate it like any mount prefab (no network spawn),
+        // and the mount itself goes by its network index like every other.
+        private static WeaponMount Swapped(SwappedMount spec)
+        {
+            WeaponMount rack = Mount(spec.RackKey), donor = Mount(spec.MissileKey), values = Mount(spec.RoundValuesKey);
+            if (rack == null || donor == null || values == null) return null;
+            if (Encyclopedia.WeaponLookup.ContainsKey(spec.Key))
+                throw new InvalidOperationException("the key is already taken (another mod?)");
+            MountedMissile missile = donor.prefab != null ? donor.prefab.GetComponentInChildren<MountedMissile>(true) : null;
+            if (missile == null || missile.info == null)
+                throw new InvalidOperationException($"{spec.MissileKey} carries no missile");
+            if (rack.prefab == null || rack.prefab.GetComponentsInChildren<MountedMissile>(true).Length == 0)
+                throw new InvalidOperationException($"{spec.RackKey} has no missile rounds");
+            if (spec.Rounds != 0 && spec.Rounds != 1)
+                throw new InvalidOperationException($"Rounds = {spec.Rounds} is not supported (0 or 1)");
+
+            GameObject prefab = Object.Instantiate(rack.prefab, storage.transform, false);
+            prefab.name = spec.Key;
+            try
+            {
+                return SwapRounds(spec, rack, values, missile, prefab);
+            }
+            catch
+            {
+                Object.Destroy(prefab);
+                throw;
+            }
+        }
+
+        private static WeaponMount SwapRounds(SwappedMount spec, WeaponMount rack, WeaponMount values, MountedMissile missile, GameObject prefab)
+        {
+            MountedMissile[] old = prefab.GetComponentsInChildren<MountedMissile>(true);
+            if (spec.Rounds == 1)
+            {
+                // One missile on the rack's centre line, at the height and
+                // fore/aft position of the rack's first round.
+                Transform first = old[0].transform;
+                if (old.Any(r => r.transform.parent != first.parent))
+                    throw new InvalidOperationException($"the rounds of {spec.RackKey} hang from different parents");
+                float centre = MountMath.Centre(old.Select(r => r.transform.localPosition.x).ToArray());
+                Place(missile, old[0], new Vector3(centre, first.localPosition.y + spec.Y, first.localPosition.z + spec.Z));
+            }
+            else
+            {
+                foreach (MountedMissile round in old)
+                {
+                    Vector3 p = round.transform.localPosition;
+                    Place(missile, round, new Vector3(MountMath.Outward(p.x, spec.OutwardX), p.y + spec.Y, p.z + spec.Z));
+                }
+            }
+            // Immediately, so the count below and every later
+            // GetComponentsInChildren see only the new rounds.
+            foreach (MountedMissile round in old)
+                Object.DestroyImmediate(round.gameObject);
+
+            int rounds = prefab.GetComponentsInChildren<MountedMissile>(true).Length;
+            WeaponMount mount = Object.Instantiate(rack);
+            mount.name = spec.Key;
+            mount.jsonKey = spec.Key;
+            mount.prefab = prefab;
+            mount.info = missile.info;
+            mount.ammo = rounds;
+            // What the game's WeaponMount.Initialize would set. It cannot be
+            // called here: it counts weapons without inactive objects.
+            mount.mass = MountMath.Loaded(rack.emptyMass, missile.info.massPerRound, rounds);
+            mount.mountName = rounds > 1 ? $"{missile.info.weaponName} x{rounds}" : missile.info.weaponName;
+            mount.emptyRCS = rack.emptyRCS;
+            mount.emptyDrag = rack.emptyDrag;
+            mount.RCS = MountMath.Loaded(rack.emptyRCS, MountMath.PerRound(values.RCS, values.emptyRCS, values.ammo), rounds);
+            mount.drag = MountMath.Loaded(rack.emptyDrag, MountMath.PerRound(values.drag, values.emptyDrag, values.ammo), rounds);
+            Plugin.Log.LogInfo($"EA-12 mount {spec.Key} \"{mount.mountName}\": {rounds} on the {spec.RackKey} rack, " +
+                $"mass {Reflect.Format(mount.mass)} kg, RCS {Reflect.Format(mount.RCS)} (empty {Reflect.Format(mount.emptyRCS)}), " +
+                $"drag {Reflect.Format(mount.drag)} (empty {Reflect.Format(mount.emptyDrag)})");
+            return mount;
+        }
+
+        // A new round of the missile in place of the rack's round `at`, with
+        // that round's rotation, list position and rail settings.
+        private static void Place(MountedMissile missile, MountedMissile at, Vector3 localPosition)
+        {
+            Transform t = at.transform;
+            GameObject fresh = Object.Instantiate(missile.gameObject, t.parent, false);
+            fresh.name = missile.gameObject.name;
+            fresh.transform.localPosition = localPosition;
+            fresh.transform.localRotation = t.localRotation;
+            fresh.transform.SetSiblingIndex(t.GetSiblingIndex());
+            Reflect.Copy(at, fresh.GetComponent<MountedMissile>(), RailFields);
+        }
+
+        private static WeaponMount Mount(string key)
+        {
+            if (Encyclopedia.WeaponLookup.TryGetValue(key, out WeaponMount m) && m != null) return m;
+            Plugin.Log.LogWarning($"EA-12 weapons: weapon mount {key} not found");
+            return null;
+        }
+
+        // The game's mounts that carry the same missile: a mission that
+        // forbids any of them forbids the swapped mount too.
+        private static string[] SameMissile(WeaponInfo info)
+        {
+            return Encyclopedia.WeaponLookup.Values
+                .Where(m => m != null && m.info != null && (m.info == info || (info.weaponPrefab != null && m.info.weaponPrefab == info.weaponPrefab)))
+                .Select(m => m.jsonKey).OrderBy(k => k).ToArray();
         }
 
         private static void Check(AircraftDefinition original, AircraftDefinition def)

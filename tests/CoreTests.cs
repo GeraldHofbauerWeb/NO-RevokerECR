@@ -104,8 +104,64 @@ namespace NORevokerECR.Tests
             Assert.DoesNotContain("AGM_heavyx2", wing.Options);
             Assert.DoesNotContain("AAM1_single", wing.Options);
             Assert.Contains("AGM_heavy_triple", wing.Options);
+            // 23 plus the game's "empty" entry fill the menu exactly.
             Assert.Equal(23, wing.Options.Length);
             Assert.Contains("AAM1_single", WeaponTable.Stations.Single(s => s.Name == "Wingtip Pylons").Options);
+        }
+
+        [Fact]
+        public void LoadoutAdditionsOf110()
+        {
+            Station wing = WeaponTable.Stations.Single(s => s.Name == "Wing Pylons");
+            Station tip = WeaponTable.Stations.Single(s => s.Name == "Wingtip Pylons");
+            foreach (string added in new[] { "AShM1x2", "EA12_AShM3_double", "EA12_CruiseMissile1_single" })
+                Assert.Contains(added, wing.Options);
+            // Removed to make room (Seb, 2026-12-06); ARM1_single stays the wingtip default.
+            foreach (string removed in new[] { "AShM2_single", "ARM1_single", "bomb_500_single" })
+                Assert.DoesNotContain(removed, wing.Options);
+            Assert.Contains("AShM3_single", tip.Options);
+            Assert.Equal("ARM1_single", tip.Default);
+        }
+
+        [Fact]
+        public void SwappedMountsOnlyOnTheWingPylons()
+        {
+            foreach (SwappedMount m in WeaponTable.SwappedMounts)
+            {
+                Assert.StartsWith("EA12_", m.Key);
+                foreach (Station s in WeaponTable.Stations)
+                {
+                    if (s.Name == "Wing Pylons") Assert.Contains(m.Key, s.Options);
+                    else Assert.DoesNotContain(m.Key, s.Options);
+                }
+            }
+            Assert.Equal(new[] { "EA12_AShM3_double", "EA12_CruiseMissile1_single" }, WeaponTable.SwappedMounts.Select(m => m.Key));
+        }
+
+        [Fact]
+        public void SwappedMountsUseTheAgreedRacksAndMissiles()
+        {
+            SwappedMount tusko = WeaponTable.SwappedMounts.Single(m => m.Key == "EA12_AShM3_double");
+            Assert.Equal(("ARM1_double", "AShM3_single", "AShM3_single"), (tusko.RackKey, tusko.MissileKey, tusko.RoundValuesKey));
+            Assert.Equal(0, tusko.Rounds);
+            // One ALM-C450 per pylon on the unchanged double rack (Seb, 2026-12-06).
+            SwappedMount alm = WeaponTable.SwappedMounts.Single(m => m.Key == "EA12_CruiseMissile1_single");
+            Assert.Equal(("AShM1x2", "CruiseMissile1_internalx2", "AShM1x2"), (alm.RackKey, alm.MissileKey, alm.RoundValuesKey));
+            Assert.Equal(1, alm.Rounds);
+        }
+
+        [Fact]
+        public void SwappedMountRoundsAreSupported()
+        {
+            foreach (SwappedMount m in WeaponTable.SwappedMounts)
+                Assert.Contains(m.Rounds, new[] { 0, 1 });
+        }
+
+        [Fact]
+        public void EveryOwnKeyIsUnique()
+        {
+            string[] own = WeaponTable.InternalCopies.Select(c => c.Key).Concat(WeaponTable.SwappedMounts.Select(m => m.Key)).ToArray();
+            Assert.Equal(own.Length, own.Distinct().Count());
         }
 
         [Fact]
@@ -116,6 +172,65 @@ namespace NORevokerECR.Tests
                 foreach (string marker in new[] { "nuclear", "Nuke", "20kt", "Genie" })
                     Assert.DoesNotContain(marker, key, System.StringComparison.OrdinalIgnoreCase);
             }
+        }
+    }
+
+    // Vanilla values read from the game files (0.34.6): loaded, empty, ammo.
+    public class MountMathTests
+    {
+        private const float Precision = 1e-6f;
+
+        [Fact]
+        public void PerRoundIsTheGamesFormula()
+        {
+            // ARM1_double: RCS 0.01 / 0.002, drag 0.2 / 0.02, 2 rounds.
+            Assert.Equal(0.004f, MountMath.PerRound(0.01f, 0.002f, 2), Precision);
+            Assert.Equal(0.09f, MountMath.PerRound(0.2f, 0.02f, 2), Precision);
+            Assert.Equal(0f, MountMath.PerRound(0.2f, 0.02f, 0));
+        }
+
+        [Fact]
+        public void TuskoDoubleOnTheAradRack()
+        {
+            // Rack ARM1_double empty: RCS 0.002, drag 0.02. Per round from
+            // AShM3_single (RCS 0.025 / 0.001, drag 0.05 / 0.01, 1 round).
+            Assert.Equal(0.050f, MountMath.Loaded(0.002f, MountMath.PerRound(0.025f, 0.001f, 1), 2), Precision);
+            Assert.Equal(0.10f, MountMath.Loaded(0.02f, MountMath.PerRound(0.05f, 0.01f, 1), 2), Precision);
+        }
+
+        [Fact]
+        public void AlmSingleCarriesOneAShM300Round()
+        {
+            // Rack and per-round values both from AShM1x2 (RCS 0.0055 / 0.002,
+            // drag 0.35 / 0.02, mass 1230 / 30, 2 rounds), one ALM-C450
+            // (900 kg): the empty rack plus one AShM-300 round's RCS and drag.
+            Assert.Equal(0.00375f, MountMath.Loaded(0.002f, MountMath.PerRound(0.0055f, 0.002f, 2), 1), Precision);
+            Assert.Equal(0.185f, MountMath.Loaded(0.02f, MountMath.PerRound(0.35f, 0.02f, 2), 1), Precision);
+            Assert.Equal(930f, MountMath.Loaded(30f, 900f, 1), Precision);
+        }
+
+        [Fact]
+        public void CentreIsTheMeanOfTheRounds()
+        {
+            Assert.Equal(0f, MountMath.Centre(-0.361f, 0.361f), Precision);
+            Assert.Equal(0.1f, MountMath.Centre(0f, 0.2f), Precision);
+            Assert.Equal(0f, MountMath.Centre());
+        }
+
+        [Fact]
+        public void EmptyRackAfterBothLaunchesIsTheRackAlone()
+        {
+            float perRound = MountMath.PerRound(0.025f, 0.001f, 1);
+            float loaded = MountMath.Loaded(0.002f, perRound, 2);
+            Assert.Equal(0.002f, loaded - 2 * perRound, Precision);
+        }
+
+        [Fact]
+        public void OutwardMovesAwayFromTheCentreLine()
+        {
+            Assert.Equal(0.400f, MountMath.Outward(0.361f, 0.039f), Precision);
+            Assert.Equal(-0.400f, MountMath.Outward(-0.361f, 0.039f), Precision);
+            Assert.Equal(0f, MountMath.Outward(0f, 0.039f));
         }
     }
 
@@ -146,8 +261,9 @@ namespace NORevokerECR.Tests
         [Fact]
         public void WeightAndOpticsAfterTheFirstTest()
         {
-            Assert.Equal(2020f, EcrSpec.ExtraEmptyMassKg);
-            Assert.Equal(10700f, 8680f + EcrSpec.ExtraEmptyMassKg);   // FS-12 empty weight 8680 kg (dump)
+            // 1520 kg since 1.1.0 (Seb, 2026-12-06), before that 2020 kg.
+            Assert.Equal(1520f, EcrSpec.ExtraEmptyMassKg);
+            Assert.Equal(10200f, 8680f + EcrSpec.ExtraEmptyMassKg);   // FS-12 empty weight 8680 kg (dump)
             Assert.Equal(16000f, EcrSpec.OpticalRangeM);
             // 4096 m battlefield grid on the tested map: 16 km = 4 squares, 12 km = 3
             Assert.Equal(4, (int)System.Math.Ceiling(EcrSpec.OpticalRangeM / 4096f));

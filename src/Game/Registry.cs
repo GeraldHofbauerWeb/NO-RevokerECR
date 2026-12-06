@@ -15,6 +15,8 @@ namespace NORevokerECR.Game
     {
         internal static AircraftDefinition Ecr { get; private set; }
 
+        private static Dictionary<string, string[]> restrictedWith = new Dictionary<string, string[]>();
+
         private static AccessTools.FieldRef<Hangar, AircraftDefinition[]> hangarAircraft;
 
         internal static void Apply(Harmony harmony)
@@ -46,7 +48,7 @@ namespace NORevokerECR.Game
         }
 
         // Runs once, right after the game numbered its own definitions. The
-        // EA-12 and its two mounts go to the end of the index list, before any
+        // EA-12 and its extra mounts go to the end of the index list, before any
         // Blueprinter content (Blueprinter appends frames later, after loading
         // its bundles), so the index is the same on every machine with the
         // same mods.
@@ -73,15 +75,25 @@ namespace NORevokerECR.Game
                     Encyclopedia.WeaponLookup[mount.jsonKey] = mount;
                     Index(__instance, mount);
                 }
+                restrictedWith = built.RestrictedWith;
                 __instance.aircraft.Add(built.Aircraft);
                 Encyclopedia.Lookup[built.Aircraft.jsonKey] = built.Aircraft;
                 Index(__instance, built.Aircraft);
                 Reflect.Set(__instance, "aircraftAndVehiclesCache", null);
                 Ecr = built.Aircraft;
 
-                if (Plugin.DebugDump.Value) Inspector.Dump("EA-12", Ecr);
+                if (Plugin.DebugDump.Value)
+                {
+                    Inspector.Dump("EA-12", Ecr);
+                    foreach (SwappedMount s in WeaponTable.SwappedMounts)
+                    {
+                        Inspector.DumpMount(s.RackKey);
+                        Inspector.DumpMount(s.MissileKey);
+                        Inspector.DumpMount(s.Key);
+                    }
+                }
                 Plugin.Log.LogInfo($"{EcrSpec.FullName} ready: index {((INetworkDefinition)Ecr).LookupIndex} of {__instance.IndexLookup.Count}, " +
-                    $"prefab hash 0x{EcrSpec.PrefabHash:X8}, {built.Mounts.Count} internal mounts, empty weight {Ecr.mass:0} kg");
+                    $"prefab hash 0x{EcrSpec.PrefabHash:X8}, {built.Mounts.Count} extra weapon mounts, empty weight {Ecr.mass:0} kg");
                 AddToAllHangars();
                 VanillaCheck.Verify(vanilla);
             }
@@ -126,15 +138,18 @@ namespace NORevokerECR.Game
         }
 
         // A mission that forbids the FS-12 or a weapon also forbids the EA-12
-        // and its internal copy of that weapon.
+        // and the mod's mounts made from that weapon.
         private static void MissionLoadPostfix(FactionHQ __instance)
         {
             if (Ecr == null) return;
             try
             {
                 AddIf(__instance.restrictedAircraft, EcrSpec.OriginalKey, EcrSpec.JsonKey);
-                foreach (InternalCopy copy in WeaponTable.InternalCopies)
-                    AddIf(__instance.restrictedWeapons, copy.SourceKey, copy.Key);
+                foreach (KeyValuePair<string, string[]> own in restrictedWith)
+                {
+                    foreach (string source in own.Value)
+                        AddIf(__instance.restrictedWeapons, source, own.Key);
+                }
             }
             catch (Exception e)
             {

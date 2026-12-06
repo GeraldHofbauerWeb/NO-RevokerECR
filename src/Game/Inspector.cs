@@ -78,7 +78,14 @@ namespace NORevokerECR.Game
                 return;
             }
             GameObject root = mount.prefab;
-            Plugin.Log.LogInfo($"[dump] ==== mount {key} \"{mount.name}\": RCS={mount.RCS} drag={mount.drag} prefab={root.name}");
+            Plugin.Log.LogInfo($"[dump] ==== mount {key} \"{mount.mountName}\": ammo={mount.ammo} mass={mount.mass} emptyMass={mount.emptyMass} " +
+                $"RCS={mount.RCS} emptyRCS={mount.emptyRCS} drag={mount.drag} emptyDrag={mount.emptyDrag} prefab={root.name}");
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                MeshFilter mesh = t.GetComponent<MeshFilter>();
+                Plugin.Log.LogInfo($"[dump]   transform {PathOf(root, t)}: pos={t.localPosition.ToString("F3")} rot={t.localEulerAngles.ToString("F1")} scale={t.localScale.ToString("F3")}" +
+                    (mesh != null && mesh.sharedMesh != null ? $" mesh={mesh.sharedMesh.name} bounds={mesh.sharedMesh.bounds.ToString("F3")}" : ""));
+            }
             foreach (TargetDetector d in root.GetComponentsInChildren<TargetDetector>(true))
             {
                 string extra = d is Radar r

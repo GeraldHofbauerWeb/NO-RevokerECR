@@ -25,6 +25,7 @@ The Revoker ECR's defining features are access to jammer pods and improved senso
 - up to six anti radiation missiles
 - internal storage for the AGM-48 series, including the Eyeball mk2.
 - triple pods for the AGR-24 Kingpin laser guided rocket alongside two laser designators to saturate enemy defenses
+- anti-ship and cruise missiles on the wing pylons (AShM-300 x2, Tusko-B (HE) x2, one ALM-C450 per pylon) and a Tusko-B on each wingtip. The Tusko-B x2 and the single ALM-C450 exist only on the EA-12.
 
 ![EA-12 Revoker ECR in the hangar with Eyeball Mk.II x2 in the internal bays, radar jamming pods and ARAD-116](docs/images/ea12-hangar.png)
 

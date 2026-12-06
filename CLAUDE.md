@@ -22,12 +22,19 @@ The full history (feasibility check, every version, what was verified in game) i
 
 | Path | What it is |
 |---|---|
-| `src/Core/` | No game or Unity dependency, so it is unit-tested: `EcrSpec` (all EA-12 values, Seb's spec), `WeaponTable`, `FlareSplit`, `VersionTag` |
-| `src/Game/` | Game-dependent code: `Registry` (the hooks), `Builder` (the clone), `VanillaCheck`, `Inspector` (debug dump), `VersionTagPatch`, `Reflect` |
+| `src/Core/` | No game or Unity dependency, so it is unit-tested: `EcrSpec` (all EA-12 values, Seb's spec), `WeaponTable` (options per set, the mod's own mounts, `MountMath` for RCS/drag), `FlareSplit`, `VersionTag` |
+| `src/Game/` | Game-dependent code: `Registry` (the hooks), `Builder` (the clone and the mod's mounts), `VanillaCheck`, `Inspector` (debug dump), `VersionTagPatch`, `Reflect` |
 | `src/Plugin.cs` | Entry point. Applies the patches and logs the hooked methods at start ("Hooks: …") |
 | `tests/` | xUnit tests for `src/Core`, plus source guards such as `PluginHasNoProcessFilter` |
 | `scripts/` | Build, packaging and local install (see below) |
 | `lib/refs/`, `build/`, `dist/` | Generated, not in git |
+
+The mod makes two kinds of weapon mounts. Internal copies (`InternalCopy`) are a game mount with RCS and drag set to 0
+for the bays. Swapped mounts (`SwappedMount`, since 1.1.0) are a game rack whose rounds are replaced by another missile:
+one per round, or with `Rounds = 1` a single missile on the rack's centre line (the ALM-C450). The rounds keep the
+rack's rail settings, and mass, RCS and drag follow the game's per-round rule. The rack and round geometry can be read
+offline from the game files with UnityPy (`resources.assets`, Unity 2022.3.62f2, with a typetree generator loaded from
+`Managed/`), so offsets do not need a game start.
 
 The plugin hooks exactly four methods: `Application.version` (getter), `Encyclopedia.AfterLoad`, `Hangar.Awake` and
 `FactionHQ.OnMissionLoad`. Every hook catches its own exceptions and reports them once through `Plugin.Fail`, so a

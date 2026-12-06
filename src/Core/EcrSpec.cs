@@ -32,8 +32,9 @@ namespace NORevokerECR.Core
         // draws power.
         public const float CapacitorKJ = 750f;
         public const int LaserTargets = 2;
-        // Empty weight over the FS-12 (8680 + 2020 = 10 700 kg); max weight stays.
-        public const float ExtraEmptyMassKg = 2020f;
+        // Empty weight over the FS-12 (8680 + 1520 = 10 200 kg); max weight
+        // stays. 2020 kg until 1.1.0 (Seb, 2026-12-06: 500 kg less).
+        public const float ExtraEmptyMassKg = 1520f;
         // Optical sensor search range; everything else as the Darkreach's.
         // The game searches in whole battlefield grid squares (4096 m on the
         // tested map): 16 km gives 4 squares, 10 and 12 km both give 3.

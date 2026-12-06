@@ -10,8 +10,9 @@ namespace NORevokerECR.Game
 {
     // Shows at every start that building the EA-12 leaves the game's own
     // aircraft and weapons alone. Everything the EA-12 is copied from or reads
-    // values from (FS-12, Ifrit, Darkreach, the two source weapon mounts) is
-    // written down before the build and compared after it.
+    // values from (FS-12, Ifrit, Darkreach, the source weapon mounts and
+    // their racks and rounds) is written down before the build and compared
+    // after it.
     internal static class VanillaCheck
     {
         private static readonly string[] AircraftKeys = { EcrSpec.OriginalKey, EcrSpec.RadarDonorKey, EcrSpec.OpticsDonorKey };
@@ -22,12 +23,7 @@ namespace NORevokerECR.Game
             {
                 var sb = new StringBuilder();
                 foreach (string key in AircraftKeys) Aircraft(sb, key);
-                foreach (InternalCopy c in WeaponTable.InternalCopies)
-                {
-                    sb.AppendLine(Encyclopedia.WeaponLookup.TryGetValue(c.SourceKey, out WeaponMount m) && m != null
-                        ? $"{c.SourceKey}: {m.name} RCS={F(m.RCS)} emptyRCS={F(m.emptyRCS)} drag={F(m.drag)} emptyDrag={F(m.emptyDrag)}"
-                        : $"{c.SourceKey}: missing");
-                }
+                foreach (string key in SourceMounts()) Mount(sb, key);
                 return sb.ToString();
             }
             catch (Exception e)
@@ -112,6 +108,32 @@ namespace NORevokerECR.Game
             {
                 foreach (HardpointSet set in wm.hardpointSets)
                     sb.AppendLine(k + $"set \"{set.name}\" ({set.hardpoints?.Count} hardpoints): {Keys(set.weaponOptions)}");
+            }
+        }
+
+        private static IEnumerable<string> SourceMounts()
+        {
+            return WeaponTable.InternalCopies.Select(c => c.SourceKey)
+                .Concat(WeaponTable.SwappedMounts.SelectMany(s => new[] { s.RackKey, s.MissileKey, s.RoundValuesKey }))
+                .Distinct();
+        }
+
+        private static void Mount(StringBuilder sb, string key)
+        {
+            if (!Encyclopedia.WeaponLookup.TryGetValue(key, out WeaponMount m) || m == null)
+            {
+                sb.AppendLine(key + ": missing");
+                return;
+            }
+            sb.AppendLine($"{key}: {m.name} \"{m.mountName}\" ammo={m.ammo} mass={F(m.mass)} emptyMass={F(m.emptyMass)} " +
+                $"RCS={F(m.RCS)} emptyRCS={F(m.emptyRCS)} drag={F(m.drag)} emptyDrag={F(m.emptyDrag)} " +
+                $"info={(m.info != null ? m.info.weaponName : "none")} prefab={(m.prefab != null ? m.prefab.name : "none")}");
+            if (m.prefab == null) return;
+            foreach (MountedMissile r in m.prefab.GetComponentsInChildren<MountedMissile>(true))
+            {
+                Vector3 p = r.transform.localPosition;
+                sb.AppendLine($"{key} round @ {Inspector.PathOf(m.prefab, r.transform)}: info={(r.info != null ? r.info.weaponName : "none")} " +
+                    $"at ({F(p.x)}, {F(p.y)}, {F(p.z)}), " + Reflect.Describe(r, Builder.RailFields));
             }
         }
 
