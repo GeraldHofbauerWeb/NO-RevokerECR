@@ -67,11 +67,7 @@ namespace NORevokerECR.Game
             if (p != null)
             {
                 sb.AppendLine(k + $"parameters {p.name} \"{p.aircraftName}\" rank={p.rankRequired} standardLoadouts={p.StandardLoadouts?.Length}");
-                if (p.loadouts != null)
-                {
-                    for (int i = 0; i < p.loadouts.Count; i++)
-                        sb.AppendLine(k + $"loadout {i}: {Keys(p.loadouts[i].weapons)}");
-                }
+                sb.AppendLine(k + $"default loadout: {Loadouts.Keys(p.DefaultPlayerLoadout)}");
             }
 
             GameObject root = def.unitPrefab;

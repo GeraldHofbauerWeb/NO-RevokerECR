@@ -247,14 +247,15 @@ namespace NORevokerECR.Game
                 defaults[index] = Resolve(station.Default, own);
             }
 
-            // loadouts[1] is what the hangar preselects until the player picks
-            // something for this aircraft (LoadoutSelector.LoadDefaults).
+            // DefaultPlayerLoadout is what the hangar preselects until the
+            // player picks something for this aircraft (LoadoutSelector.LoadDefaults),
+            // and what an aircraft gets when its own loadout is missing or does
+            // not fit its sets (Aircraft.OnStartClient, WeaponManager.InitializeWeaponManager).
+            // One mount per set, in set order; a set without a default stays
+            // empty. Until 0.34.6 this was loadouts[1]; loadouts[0], an empty
+            // loadout the game never read, has no successor in 0.35.
             AircraftParameters p = def.aircraftParameters;
-            p.loadouts = new List<Loadout>
-            {
-                new Loadout { weapons = Enumerable.Repeat<WeaponMount>(null, sets.Length).ToList() },
-                new Loadout { weapons = defaults.ToList() },
-            };
+            p.DefaultPlayerLoadout = new Loadout(defaults.Select(Loadout.Mount.FromWeaponMountSafe).ToList());
             // AI loadouts: the AI does not fly the EA-12 (no faction supply).
             p.StandardLoadouts = new StandardLoadout[0];
         }

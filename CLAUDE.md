@@ -23,7 +23,7 @@ The full history (feasibility check, every version, what was verified in game) i
 | Path | What it is |
 |---|---|
 | `src/Core/` | No game or Unity dependency, so it is unit-tested: `EcrSpec` (all EA-12 values, Seb's spec), `WeaponTable` (options per set, the mod's own mounts, `MountMath` for RCS/drag), `FlareSplit`, `VersionTag` |
-| `src/Game/` | Game-dependent code: `Registry` (the hooks), `Builder` (the clone and the mod's mounts), `VanillaCheck`, `Inspector` (debug dump), `VersionTagPatch`, `Reflect` |
+| `src/Game/` | Game-dependent code: `Registry` (the hooks), `Builder` (the clone and the mod's mounts), `VanillaCheck`, `Inspector` (debug dump), `Loadouts` (loadout text), `VersionTagPatch`, `Reflect` |
 | `src/Plugin.cs` | Entry point. Applies the patches and logs the hooked methods at start ("Hooks: …") |
 | `tests/` | xUnit tests for `src/Core`, plus source guards such as `PluginHasNoProcessFilter` |
 | `scripts/` | Build, packaging and local install (see below) |
@@ -33,8 +33,14 @@ The mod makes two kinds of weapon mounts. Internal copies (`InternalCopy`) are a
 for the bays. Swapped mounts (`SwappedMount`, since 1.1.0) are a game rack whose rounds are replaced by another missile:
 one per round, or with `Rounds = 1` a single missile on the rack's centre line (the ALM-C450). The rounds keep the
 rack's rail settings, and mass, RCS and drag follow the game's per-round rule. The rack and round geometry can be read
-offline from the game files with UnityPy (`resources.assets`, Unity 2022.3.62f2, with a typetree generator loaded from
-`Managed/`), so offsets do not need a game start.
+offline from the game files with UnityPy (`resources.assets`, Unity 2022.3.62f2 up to game 0.34.6, Unity 6000.3.28
+since 0.35, with a typetree generator loaded from `Managed/`), so offsets do not need a game start.
+
+Loadouts (game 0.35, mod 1.2.0): a `Loadout` is `Loadout.mounts`, one `Loadout.Mount` per hardpoint set. `Mount` is a
+read-only struct (empty, a weapon mount, or a cargo mount with its units); build it with `Loadout.Mount.FromWeaponMountSafe`
+and replace list entries instead of changing them. `mounts` is built once from the serialized data and then always
+returns the same list. The hangar default is `AircraftParameters.DefaultPlayerLoadout` (0.34.6: `loadouts[1]`; the
+empty `loadouts[0]`, which the game never read, is gone). `Loadouts` writes them for the log and the vanilla check.
 
 The plugin hooks exactly four methods: `Application.version` (getter), `Encyclopedia.AfterLoad`, `Hangar.Awake` and
 `FactionHQ.OnMissionLoad`. Every hook catches its own exceptions and reports them once through `Plugin.Fail`, so a
