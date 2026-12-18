@@ -109,6 +109,7 @@ namespace NORevokerECR.Game
                 Step("capacitor", () => Capacitor(prefab));
                 Step("laser designator", () => Laser(prefab));
                 Step("empty weight", () => Mass(prefab));
+                Step("icon", () => IconPainter.Paint(def));
                 Step("weapons", () => Weapons(prefab, def, result.Mounts));
 
                 identity.ClearNetworkBehaviourCache();

@@ -31,7 +31,8 @@ namespace NORevokerECR
             Log = Logger;
             DebugDump = Config.Bind("Debug", "DebugDump", false,
                 "At game start, write the sensors, radar, countermeasures, capacitor, laser designator, part masses and weapon options " +
-                "of the FS-12, the Ifrit, the Darkreach and the finished EA-12 to the BepInEx log.");
+                "of the FS-12, the Ifrit, the Darkreach and the finished EA-12 to the BepInEx log, and the EA-12's icon to " +
+                "BepInEx/NO-RevokerECR-icon.png.");
 
             var harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
             VersionTagPatch.Apply(harmony);

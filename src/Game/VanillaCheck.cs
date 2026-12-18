@@ -62,6 +62,10 @@ namespace NORevokerECR.Game
             sb.AppendLine(k + $"definition {def.name} \"{def.unitName}\" code={def.code} value={F(def.value)} mass={F(def.mass)} " +
                 $"index={((INetworkDefinition)def).LookupIndex}");
             sb.AppendLine(k + "description " + def.description);
+            Sprite icon = def.mapIcon;
+            sb.AppendLine(k + (icon != null
+                ? $"mapIcon {icon.name} texture={(icon.texture != null ? icon.texture.name : "none")} rect={icon.rect}"
+                : "mapIcon none"));
 
             AircraftParameters p = def.aircraftParameters;
             if (p != null)

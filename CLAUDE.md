@@ -22,8 +22,8 @@ The full history (feasibility check, every version, what was verified in game) i
 
 | Path | What it is |
 |---|---|
-| `src/Core/` | No game or Unity dependency, so it is unit-tested: `EcrSpec` (all EA-12 values, Seb's spec), `WeaponTable` (options per set, the mod's own mounts, `MountMath` for RCS/drag), `FlareSplit`, `VersionTag` |
-| `src/Game/` | Game-dependent code: `Registry` (the hooks), `Builder` (the clone and the mod's mounts), `VanillaCheck`, `Inspector` (debug dump), `Loadouts` (loadout text), `VersionTagPatch`, `Reflect` |
+| `src/Core/` | No game or Unity dependency, so it is unit-tested: `EcrSpec` (all EA-12 values, Seb's spec), `WeaponTable` (options per set, the mod's own mounts, `MountMath` for RCS/drag), `FlareSplit`, `VersionTag`, `IconMissiles` (the icon's ARAD-116 shape B2, soft edge and left-right mirror) |
+| `src/Game/` | Game-dependent code: `Registry` (the hooks), `Builder` (the clone and the mod's mounts), `VanillaCheck`, `Inspector` (debug dump), `Loadouts` (loadout text), `VersionTagPatch`, `Reflect`, `IconPainter` (GPU copy of the FS-12's icon, painted with `IconMissiles`, as the EA-12's `mapIcon`) |
 | `src/Plugin.cs` | Entry point. Applies the patches and logs the hooked methods at start ("Hooks: …") |
 | `tests/` | xUnit tests for `src/Core`, plus source guards such as `PluginHasNoProcessFilter` |
 | `scripts/` | Build, packaging and local install (see below) |
@@ -66,7 +66,11 @@ The version lives only in `src/NORevokerECR.csproj` (`<Version>`).
 ## Checking a change in game
 
 - `DebugDump = true` in the BepInEx config writes the sensors, radar, countermeasures, capacitor, laser, part masses
-  and weapon options of the FS-12, Ifrit, Darkreach and the finished EA-12 to the BepInEx log.
+  and weapon options of the FS-12, Ifrit, Darkreach and the finished EA-12 to the BepInEx log, and the painted icon to
+  `BepInEx/NO-RevokerECR-icon.png`.
+- The icon (1.3.0) is painted on each client from the FS-12's sprite (whole 256 x 256 `sprite.rect`, not the tight
+  `textureRect`), with a mip chain. A dedicated server has no graphics and keeps the FS-12's icon. No game art is in
+  the repo; check the shape offline against the research's reference PNGs, not by committing them.
 - `VanillaCheck` snapshots the donor aircraft and mounts before the build and compares them afterwards. The log must
   say "Vanilla check passed". Anything else means the clone leaked into a vanilla definition.
 - Verify any claim about game mechanics in the decompiled game code before passing it to Seb or Gerry. A subagent's
