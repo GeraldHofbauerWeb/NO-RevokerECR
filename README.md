@@ -1,23 +1,8 @@
 # EA-12 Revoker ECR
 
-The EA-12 is a modification of the standard FS-12 specializing in electronic warfare and reconnaissance available as a new rank 4 aircraft.
+The EA-12 is a modification of the standard FS-12 specializing in electronic warfare and reconnaissance available as a new rank 4 aircraft. The Revoker ECR's defining features are access to jammer pods and improved sensors.
 
 ![REVOKER ECR: the EA-12 over the sea at sunset, firing two missiles](docs/images/ea12-banner.png)
-
-The Revoker ECR's defining features are access to jammer pods and improved sensors.
-
-## Onboard systems
-
-| | **EA-12 Revoker ECR** | FS-12 Revoker | KR-67 Ifrit | EW-25 Medusa | SFB-81 Darkreach |
-|---|---|---|---|---|---|
-| **Radar** | **50km/27NM**<br>**Clutter Factor 0.12** | 40km/21.6NM<br>Clutter Factor 0.2 | 50km/27NM<br>Clutter Factor 0.12 | 100km/54NM<br>Clutter Factor 0.05 | 50km/27NM<br>Clutter Factor 0.3 |
-| **Optical** | **16km/8.6NM**<br>**Magnification ×2** | 10km/5.4NM<br>Magnification ×0.7 | 10km/5.4NM<br>Magnification ×1 | 10km/5.4NM<br>Magnification ×1 | 12km/6.5NM<br>Magnification ×2 |
-| **Capacitor** | **750kJ** | 500kJ | 500kJ | 1170kJ | 500kJ |
-| **EW Pods** | **2** | 0 | 0 | 4 | 0 |
-| **Laser Designators** | **2** | 1 | 1 | 0 | 0 |
-| **IR Flares** | **x86** | x64 | x72 | x86 | x86 |
-| **RCS** | **0.08** | 0.08 | 0.0015 | 0.056 | 0.01 |
-| **Price** | **$105.0m**<br>**Rank 4** | $65.0m<br>Rank 3 | $126.0m<br>Rank 4 | $145.0m<br>Rank 4 | $225.0m<br>Rank 5 |
 
 ## Revoker ECR pylon loadout highlights
 
@@ -29,6 +14,19 @@ The Revoker ECR's defining features are access to jammer pods and improved senso
 ![EA-12 Revoker ECR in the hangar with Eyeball Mk.II x2 in the internal bays, radar jamming pods and ARAD-116](docs/images/ea12-hangar.png)
 
 The Revoker ECR's improved sensors and added EW equipment result in a weight increase and smaller internal weapon bays. This keeps the vanilla FS-12 relevant for air to air missions while the EA-12 excels in a support and SEAD role.
+
+## Onboard systems comparison
+
+| | **EA-12 Revoker ECR** | FS-12 Revoker | KR-67 Ifrit | EW-25 Medusa | SFB-81 Darkreach |
+|---|---|---|---|---|---|
+| **Radar** | **50km/27NM**<br>**Clutter Factor 0.12** | 40km/21.6NM<br>Clutter Factor 0.2 | 50km/27NM<br>Clutter Factor 0.12 | 100km/54NM<br>Clutter Factor 0.05 | 50km/27NM<br>Clutter Factor 0.3 |
+| **Optical** | **16km/8.6NM**<br>**Magnification ×2** | 10km/5.4NM<br>Magnification ×0.7 | 10km/5.4NM<br>Magnification ×1 | 10km/5.4NM<br>Magnification ×1 | 12km/6.5NM<br>Magnification ×2 |
+| **Capacitor** | **750kJ** | 500kJ | 500kJ | 1170kJ | 500kJ |
+| **EW Pods** | **2** | 0 | 0 | 4 | 0 |
+| **Laser Designators** | **2** | 1 | 1 | 0 | 0 |
+| **IR Flares** | **x86** | x64 | x72 | x86 | x86 |
+| **RCS** | **0.08** | 0.08 | 0.0015 | 0.056 | 0.01 |
+| **Price** | **$105.0m**<br>**Rank 4** | $65.0m<br>Rank 3 | $126.0m<br>Rank 4 | $145.0m<br>Rank 4 | $225.0m<br>Rank 5 |
 
 A mission that restricts the FS-12 restricts the EA-12 too.
 
